@@ -111,8 +111,24 @@ let
       touch $out
     '';
 
-  gitApp = buildPnpmGranularPackage {
-    name = "git-app";
+  # tests/git-app uses a type: git lockfile entry mirroring pnpm's output for private GitHub repositories
+  gitBundled = buildPnpmPackage {
+    name = "git-bundled";
+    src = ./git-app;
+    buildPhase = ''
+      runHook preBuild
+      node main.mjs > output.txt
+      runHook postBuild
+    '';
+    installPhase = ''
+      runHook preInstall
+      install -Dm644 output.txt $out/output.txt
+      runHook postInstall
+    '';
+  };
+
+  gitGranular = buildPnpmGranularPackage {
+    name = "git-granular";
     src = ./git-app;
     production = true;
     dontBuild = true;
@@ -156,13 +172,81 @@ in
 
   build-granular-package-native = expectNativeOutput "build-granular-package-native" "env ${lib.escapeShellArgs nativeGranular.nodeEnv.loader} node ${nativeGranular}/main.cjs";
 
+  build-package-git = runCommand "test-build-package-git" { } ''
+    test "$(cat ${gitBundled}/output.txt)" = "ok"
+    touch $out
+  '';
+
   build-granular-package-git =
     runCommand "test-build-granular-package-git"
       {
         nativeBuildInputs = [ nodejs ];
       }
       ''
-        env ${lib.escapeShellArgs gitApp.nodeEnv.loader} node ${gitApp}/main.mjs
+        env ${lib.escapeShellArgs gitGranular.nodeEnv.loader} node ${gitGranular}/main.mjs
         touch $out
       '';
+
+  git-unsupported-repo =
+    let
+      pnpmLib = pkgs.callPackage ../lib.nix { };
+      inherit (pnpmLib) parseGitHubRepo fetchLockfilePackage;
+      validGitHub = parseGitHubRepo "https://github.com/herp-inc/tsconfig.json.git";
+      unsupportedParse = builtins.tryEval (parseGitHubRepo "https://gitlab.com/example/repo.git");
+      unsupportedFetch = builtins.tryEval (
+        (fetchLockfilePackage { default = "https://registry.npmjs.org"; }
+          "example@git+https://gitlab.com/example/repo.git#0123456789abcdef0123456789abcdef01234567"
+          {
+            resolution = {
+              type = "git";
+              repo = "https://gitlab.com/example/repo.git";
+              commit = "0123456789abcdef0123456789abcdef01234567";
+            };
+          }
+        ).drvPath
+      );
+    in
+    assert
+      validGitHub == {
+        owner = "herp-inc";
+        repo = "tsconfig.json";
+      };
+    assert !unsupportedParse.success;
+    assert !unsupportedFetch.success;
+    runCommand "test-git-unsupported-repo" { nativeBuildInputs = [ nodejs ]; } ''
+      mkdir -p "$TMPDIR/project/node_modules/.pnpm/pkg"
+      cat > "$TMPDIR/project/node_modules/.package-map.json" <<'EOF'
+      {
+        "packages": {
+          "example@git+https://gitlab.com/example/repo.git#0123456789abcdef0123456789abcdef01234567": {
+            "url": "./.pnpm/pkg",
+            "dependencies": {}
+          }
+        }
+      }
+      EOF
+      cat > "$TMPDIR/lock.json" <<'EOF'
+      {
+        "packages": {
+          "example@git+https://gitlab.com/example/repo.git#0123456789abcdef0123456789abcdef01234567": {
+            "resolution": {
+              "type": "git",
+              "repo": "https://gitlab.com/example/repo.git",
+              "commit": "0123456789abcdef0123456789abcdef01234567"
+            }
+          }
+        },
+        "snapshots": {
+          "example@git+https://gitlab.com/example/repo.git#0123456789abcdef0123456789abcdef01234567": {}
+        }
+      }
+      EOF
+      echo '{}' > "$TMPDIR/workspace.json"
+      if node ${../package-map/resolve.mjs} "$TMPDIR/project" "$TMPDIR/lock.json" "$TMPDIR/workspace.json" >"$TMPDIR/out.log" 2>"$TMPDIR/err.log"; then
+        echo "expected resolve.mjs to fail for non-github.com git repository" >&2
+        exit 1
+      fi
+      grep -F "git: dependencies are supported only for github.com repositories" "$TMPDIR/err.log"
+      touch $out
+    '';
 }
