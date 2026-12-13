@@ -134,12 +134,18 @@ let
   registries = pnpmLib.registriesOf src;
   fetchPackage =
     pkg:
-    pnpmLib.fetchTarball registries (
-      {
-        inherit (pkg) name version integrity;
+    if pkg ? gitCommit then
+      pnpmLib.fetchGitTarball {
+        repo = pkg.gitRepo;
+        commit = pkg.gitCommit;
       }
-      // lib.optionalAttrs (pkg ? tarball) { inherit (pkg) tarball; }
-    );
+    else
+      pnpmLib.fetchTarball registries (
+        {
+          inherit (pkg) name version integrity;
+        }
+        // lib.optionalAttrs (pkg ? tarball) { inherit (pkg) tarball; }
+      );
 
   # Packages go under node_modules/<name> rather than directly in the store path,
   # because tools like dd-trace identify which package a file belongs to from node_modules/<name> in its path

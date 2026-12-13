@@ -16,15 +16,7 @@ let
   lockData = pnpmLib.readLockfile src;
   registries = pnpmLib.registriesOf src;
 
-  fetchPackage =
-    key: pkg:
-    pnpmLib.fetchTarball registries (
-      pnpmLib.splitPackageKey key
-      // {
-        inherit (pkg.resolution) integrity;
-      }
-      // lib.optionalAttrs (pkg.resolution ? tarball) { inherit (pkg.resolution) tarball; }
-    );
+  fetchPackage = key: pkg: pnpmLib.fetchLockfilePackage registries key pkg;
 
   patchedLockfile = runCommand "patched-pnpm-lock.yaml" {
     nativeBuildInputs = [ yq ];

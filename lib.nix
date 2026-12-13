@@ -68,4 +68,80 @@ rec {
       url = tarball;
       hash = integrity;
     };
+
+  # pnpm-lock.yaml (type: git) — resolution.{repo,commit}; no registry integrity.
+  parseGitHubRepo =
+    url:
+    let
+      normalized =
+        lib.removeSuffix ".git" (
+          lib.replaceStrings [ "git@github.com:" ] [ "https://github.com/" ] (
+            lib.removePrefix "git+" (
+              lib.removePrefix "git://" (
+                lib.removePrefix "ssh://" url
+              )
+            )
+          )
+        );
+      m = builtins.match "https://github\\.com/([^/]+)/([^/]+)" normalized;
+    in
+    if m == null then
+      throw "pnpm-builder: git: dependencies are supported only for github.com repositories (got: ${url})"
+    else
+      {
+        owner = builtins.elemAt m 0;
+        repo = builtins.elemAt m 1;
+      };
+
+  fetchGitHubSource =
+    {
+      repo,
+      commit,
+    }:
+    let
+      parsed = parseGitHubRepo repo;
+    in
+    builtins.fetchTree {
+      type = "github";
+      owner = parsed.owner;
+      repo = parsed.repo;
+      rev = commit;
+    };
+
+  # Registry tarballs contain a single top-level package/ directory; mirror that for git checkouts.
+  fetchGitTarball =
+    {
+      repo,
+      commit,
+    }:
+    let
+      source = fetchGitHubSource {
+        inherit repo commit;
+      };
+    in
+    runCommand "pnpm-git-${commit}" { } ''
+      mkdir -p package
+      cp -R ${source}/. package/
+      tar -czf $out -C . package
+    '';
+
+  isGitResolution =
+    resolution:
+    resolution.type or null == "git" || (resolution ? commit && !(resolution ? integrity));
+
+  fetchLockfilePackage =
+    registries: key: pkg:
+    if isGitResolution pkg.resolution then
+      fetchGitTarball {
+        repo = pkg.resolution.repo;
+        commit = pkg.resolution.commit;
+      }
+    else
+      fetchTarball registries (
+        splitPackageKey key
+        // {
+          inherit (pkg.resolution) integrity;
+        }
+        // lib.optionalAttrs (pkg.resolution ? tarball) { inherit (pkg.resolution) tarball; }
+      );
 }

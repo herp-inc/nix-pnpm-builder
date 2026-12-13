@@ -1,0 +1,8 @@
+{
+  "name": "git-app",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@herp-inc/tsconfig.json": "github:herp-inc/tsconfig.json#v1.0.0"
+  }
+}

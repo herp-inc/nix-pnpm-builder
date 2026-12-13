@@ -110,6 +110,19 @@ let
       diff -u ${./native-expected.json} output.json
       touch $out
     '';
+
+  gitApp = buildPnpmGranularPackage {
+    name = "git-app";
+    src = ./git-app;
+    production = true;
+    dontBuild = true;
+    installPhase = ''
+      runHook preInstall
+      mkdir -p $out
+      cp package.json main.mjs $out
+      runHook postInstall
+    '';
+  };
 in
 {
   build-package = expectOutput "build-package" "node ${bundled}/md2json.js";
@@ -142,4 +155,14 @@ in
   build-package-native = expectNativeOutput "build-package-native" "cat ${nativeBundled}/output.json";
 
   build-granular-package-native = expectNativeOutput "build-granular-package-native" "env ${lib.escapeShellArgs nativeGranular.nodeEnv.loader} node ${nativeGranular}/main.cjs";
+
+  build-granular-package-git =
+    runCommand "test-build-granular-package-git"
+      {
+        nativeBuildInputs = [ nodejs ];
+      }
+      ''
+        env ${lib.escapeShellArgs gitApp.nodeEnv.loader} node ${gitApp}/main.mjs
+        touch $out
+      '';
 }
