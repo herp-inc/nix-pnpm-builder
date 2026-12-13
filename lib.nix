@@ -73,16 +73,11 @@ rec {
   parseGitHubRepo =
     url:
     let
-      normalized =
-        lib.removeSuffix ".git" (
-          lib.replaceStrings [ "git@github.com:" ] [ "https://github.com/" ] (
-            lib.removePrefix "git+" (
-              lib.removePrefix "git://" (
-                lib.removePrefix "ssh://" url
-              )
-            )
-          )
-        );
+      normalized = lib.removeSuffix ".git" (
+        lib.replaceStrings [ "git@github.com:" ] [ "https://github.com/" ] (
+          lib.removePrefix "git+" (lib.removePrefix "git://" (lib.removePrefix "ssh://" url))
+        )
+      );
       m = builtins.match "https://github\\.com/([^/]+)/([^/]+)" normalized;
     in
     if m == null then
@@ -126,8 +121,7 @@ rec {
     '';
 
   isGitResolution =
-    resolution:
-    resolution.type or null == "git" || (resolution ? commit && !(resolution ? integrity));
+    resolution: resolution.type or null == "git" || (resolution ? commit && !(resolution ? integrity));
 
   fetchLockfilePackage =
     registries: key: pkg:
