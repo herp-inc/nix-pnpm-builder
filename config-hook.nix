@@ -27,9 +27,14 @@ let
           key: pkg:
           pkg
           // {
-            resolution = pkg.resolution // {
-              tarball = "file://${fetchPackage key pkg}";
-            };
+            resolution =
+              if pnpmLib.isGitResolution pkg.resolution then
+                { tarball = "file://${fetchPackage key pkg}"; }
+              else
+                pkg.resolution
+                // {
+                  tarball = "file://${fetchPackage key pkg}";
+                };
           }
         ) lockData.packages;
       }
