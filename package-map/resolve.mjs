@@ -49,8 +49,30 @@ for (const [id, entry] of Object.entries(entries)) {
   const key = withoutPeers(id);
   const { name, version } = splitNameVersion(key);
   const resolution = lockfile.packages?.[key]?.resolution ?? {};
+  const isGit =
+    resolution.type === 'git' ||
+    (resolution.commit !== undefined && resolution.integrity === undefined);
+  if (isGit) {
+    if (resolution.commit === undefined || resolution.repo === undefined) {
+      throw new Error(`${id}: git dependency missing resolution.commit or resolution.repo`);
+    }
+    if (!resolution.repo.includes('github.com')) {
+      throw new Error(
+        `${id}: git: dependencies are supported only for github.com repositories (got: ${resolution.repo})`,
+      );
+    }
+    packages[id] = {
+      name,
+      version,
+      gitRepo: resolution.repo,
+      gitCommit: resolution.commit,
+      build: allowBuilds.has(name),
+      dependencies,
+    };
+    continue;
+  }
   if (resolution.integrity === undefined) {
-    throw new Error(`${id}: only registry tarballs with integrity are supported`);
+    throw new Error(`${id}: only registry tarballs with integrity or type:git are supported`);
   }
   packages[id] = {
     name,

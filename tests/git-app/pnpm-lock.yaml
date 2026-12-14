@@ -1,0 +1,25 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: false
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .:
+    dependencies:
+      '@herp-inc/tsconfig.json':
+        specifier: github:herp-inc/tsconfig.json#v1.0.0
+        version: git+https://github.com/herp-inc/tsconfig.json.git#6e26cbe86eee6ad67317d6b01ffa6c78e6025b57
+
+packages:
+
+  '@herp-inc/tsconfig.json@git+https://github.com/herp-inc/tsconfig.json.git#6e26cbe86eee6ad67317d6b01ffa6c78e6025b57':
+    resolution: {commit: 6e26cbe86eee6ad67317d6b01ffa6c78e6025b57, repo: https://github.com/herp-inc/tsconfig.json.git, type: git}
+    version: 1.0.0
+    peerDependencies:
+      typescript: '>=4.4'
+
+snapshots:
+
+  '@herp-inc/tsconfig.json@git+https://github.com/herp-inc/tsconfig.json.git#6e26cbe86eee6ad67317d6b01ffa6c78e6025b57': {}
